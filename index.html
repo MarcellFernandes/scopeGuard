@@ -1,0 +1,1772 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ScopeGuard — Proteção de Escopo</title>
+  <style>
+    :root {
+      --verde: #1B4332;
+      --verde-medio: #2D6A4F;
+      --verde-claro: #40916C;
+      --dourado: #D4A017;
+      --dourado-claro: #F4C430;
+      --fundo: #FFFFFF;
+      --fundo-alt: #F8F9FA;
+      --texto: #1F2937;
+      --texto-suave: #6B7280;
+      --borda: #E5E7EB;
+      --sucesso: #10B981;
+      --alerta: #F59E0B;
+      --erro: #EF4444;
+      --sombra: 0 1px 4px rgba(0,0,0,.08);
+      --radius: 12px;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--fundo-alt);
+      color: var(--texto);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* === HEADER === */
+    header {
+      background: var(--verde);
+      color: white;
+      padding: 0 1.25rem;
+      height: 58px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,.25);
+    }
+    .header-brand { display: flex; align-items: center; gap: .5rem; }
+    .logo-sevira { font-size: 1.05rem; font-weight: 800; color: var(--dourado-claro); letter-spacing: -.5px; }
+    .logo-sep { color: rgba(255,255,255,.35); font-size: 1rem; }
+    .logo-scope { font-size: 1rem; font-weight: 600; color: white; }
+    .logo-sub { font-size: .72rem; color: rgba(255,255,255,.55); display: none; }
+    @media (min-width: 600px) { .logo-sub { display: inline; } }
+
+    #btn-voltar {
+      background: rgba(255,255,255,.12);
+      border: 1px solid rgba(255,255,255,.25);
+      color: white;
+      padding: .4rem .875rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: .85rem;
+      display: none;
+      align-items: center;
+      gap: .35rem;
+      transition: background .15s;
+    }
+    #btn-voltar:hover { background: rgba(255,255,255,.2); }
+
+    /* === MAIN === */
+    main { flex: 1; padding: 1.25rem 1rem; max-width: 1200px; width: 100%; margin: 0 auto; }
+
+    /* === SCREENS === */
+    .screen { display: none; }
+    .screen.active { display: block; }
+
+    /* === TOOLBAR === */
+    .screen-toolbar {
+      display: flex; gap: .75rem; margin-bottom: 1.25rem; flex-wrap: wrap;
+    }
+    .search-input {
+      flex: 1; min-width: 180px; padding: .6rem .875rem;
+      border: 1px solid var(--borda); border-radius: 8px;
+      font-size: .9rem; background: white; color: var(--texto);
+      transition: border-color .15s;
+    }
+    .search-input:focus { outline: none; border-color: var(--verde-claro); box-shadow: 0 0 0 3px rgba(64,145,108,.15); }
+
+    /* === BUTTONS === */
+    .btn {
+      display: inline-flex; align-items: center; gap: .4rem;
+      padding: .6rem 1rem; border-radius: 8px; font-size: .875rem;
+      font-weight: 500; cursor: pointer; border: none;
+      transition: all .15s; white-space: nowrap; font-family: inherit;
+    }
+    .btn-primary { background: var(--verde); color: white; }
+    .btn-primary:hover { background: var(--verde-medio); }
+    .btn-secondary { background: white; color: var(--texto); border: 1px solid var(--borda); }
+    .btn-secondary:hover { background: var(--fundo-alt); }
+    .btn-danger { background: var(--erro); color: white; }
+    .btn-danger:hover { opacity: .88; }
+    .btn-success { background: var(--sucesso); color: white; }
+    .btn-success:hover { opacity: .88; }
+    .btn-warning { background: var(--alerta); color: white; }
+    .btn-warning:hover { opacity: .88; }
+    .btn-ghost { background: transparent; color: var(--texto-suave); border: none; }
+    .btn-ghost:hover { color: var(--erro); background: #FEE2E2; }
+    .btn-sm { padding: .35rem .7rem; font-size: .8rem; }
+
+    /* === PROJECT CARDS === */
+    .projetos-grid {
+      display: grid; grid-template-columns: 1fr; gap: 1rem;
+    }
+    @media (min-width: 768px) { .projetos-grid { grid-template-columns: repeat(2, 1fr); } }
+
+    .projeto-card {
+      background: white; border-radius: var(--radius); padding: 1.25rem;
+      box-shadow: var(--sombra); border: 1px solid var(--borda);
+      display: flex; flex-direction: column; gap: .875rem;
+      transition: box-shadow .15s, transform .15s;
+    }
+    .projeto-card:hover { box-shadow: 0 4px 16px rgba(0,0,0,.12); transform: translateY(-1px); }
+    .projeto-card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: .5rem; }
+    .projeto-card-nome { font-weight: 700; font-size: 1rem; color: var(--texto); line-height: 1.3; }
+    .projeto-card-cliente { font-size: .82rem; color: var(--texto-suave); margin-top: .25rem; }
+    .projeto-card-meta { display: flex; align-items: center; gap: .875rem; flex-wrap: wrap; font-size: .8rem; color: var(--texto-suave); }
+    .projeto-card-resumo {
+      font-size: .8rem; color: var(--texto-suave);
+      padding: .5rem .75rem; background: var(--fundo-alt); border-radius: 8px;
+    }
+    .resumo-pendente { color: var(--alerta); font-weight: 600; }
+    .resumo-pago { color: var(--sucesso); font-weight: 600; }
+
+    /* === BADGES === */
+    .badge {
+      display: inline-block; padding: .2rem .6rem; border-radius: 99px;
+      font-size: .72rem; font-weight: 600; white-space: nowrap;
+    }
+    .badge-ativo    { background: #D1FAE5; color: #065F46; }
+    .badge-concluido{ background: #DBEAFE; color: #1E40AF; }
+    .badge-cancelado{ background: #FEE2E2; color: #991B1B; }
+    .badge-gratis   { background: #D1FAE5; color: #065F46; }
+    .badge-cobrado  { background: #FEF3C7; color: #92400E; }
+    .badge-recusado { background: #FEE2E2; color: #991B1B; }
+    .badge-pendente { background: #FEF3C7; color: #92400E; }
+    .badge-pago     { background: #D1FAE5; color: #065F46; }
+
+    /* === EMPTY STATE === */
+    .empty-state { text-align: center; padding: 3rem 1rem; color: var(--texto-suave); }
+    .empty-state-icon { font-size: 2.5rem; margin-bottom: .75rem; }
+    .empty-state p:last-child { font-size: .85rem; margin-top: .4rem; }
+
+    /* === PROJECT DETAIL === */
+    .projeto-layout { display: grid; grid-template-columns: 1fr; gap: 1.25rem; }
+    @media (min-width: 1024px) { .projeto-layout { grid-template-columns: 2fr 3fr; align-items: start; } }
+
+    .secao-card {
+      background: white; border-radius: var(--radius);
+      padding: 1.25rem; box-shadow: var(--sombra); border: 1px solid var(--borda);
+    }
+    .secao-titulo {
+      font-size: .68rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .09em; color: var(--texto-suave); margin-bottom: 1rem;
+    }
+    .escopo-nome-projeto { font-size: 1.25rem; font-weight: 800; color: var(--verde); margin-bottom: .875rem; }
+    .escopo-meta { display: flex; flex-direction: column; gap: .45rem; margin-bottom: 1rem; font-size: .875rem; }
+    .escopo-meta-item { display: flex; align-items: center; gap: .5rem; color: var(--texto-suave); }
+    .escopo-meta-item strong { color: var(--texto); }
+    .escopo-texto {
+      background: var(--fundo-alt); border: 1px solid var(--verde-claro);
+      border-radius: 8px; padding: 1rem; font-size: .875rem; line-height: 1.65;
+      color: var(--texto); white-space: pre-wrap; word-break: break-word; margin-bottom: 1rem;
+      max-height: 320px; overflow-y: auto;
+    }
+    .escopo-rodape { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+    .escopo-data { font-size: .75rem; color: var(--texto-suave); }
+
+    /* === CHANGES === */
+    .alteracoes-toolbar { display: flex; gap: .5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+    .alteracoes-lista { display: flex; flex-direction: column; gap: .875rem; }
+
+    .alteracao-card {
+      border: 1px solid var(--borda); border-radius: 10px;
+      padding: 1rem; background: var(--fundo-alt);
+    }
+    .alteracao-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: .5rem; gap: .5rem; flex-wrap: wrap; }
+    .alteracao-data { font-size: .75rem; color: var(--texto-suave); }
+    .alteracao-descricao { font-size: .875rem; color: var(--texto); line-height: 1.5; margin-bottom: .75rem; }
+    .alteracao-detalhes { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; font-size: .8rem; }
+    .alteracao-valor { font-weight: 700; color: var(--texto); }
+    .comprovante-thumb {
+      width: 48px; height: 48px; object-fit: cover; border-radius: 6px;
+      cursor: pointer; border: 2px solid var(--borda); transition: border-color .15s;
+    }
+    .comprovante-thumb:hover { border-color: var(--verde-claro); }
+    .alteracao-actions {
+      display: flex; justify-content: flex-end; margin-top: .75rem;
+      padding-top: .75rem; border-top: 1px solid var(--borda); gap: .5rem;
+    }
+    .complexidade-badge {
+      display: inline-block; padding: .15rem .5rem; border-radius: 4px;
+      font-size: .72rem; font-weight: 600; background: #EDE9FE; color: #5B21B6;
+    }
+
+    /* === MODALS === */
+    .modal-overlay {
+      position: fixed; inset: 0; background: rgba(0,0,0,.5);
+      z-index: 1000; display: none; align-items: flex-start;
+      justify-content: center; padding: 1rem; overflow-y: auto;
+    }
+    .modal-overlay.active { display: flex; }
+    .modal {
+      background: white; border-radius: var(--radius); width: 100%;
+      max-width: 540px; margin: auto;
+      box-shadow: 0 20px 60px rgba(0,0,0,.3);
+      animation: modalIn .2s ease;
+    }
+    @media (max-width: 600px) {
+      .modal-overlay { padding: 0; align-items: flex-end; }
+      .modal { border-radius: var(--radius) var(--radius) 0 0; max-width: 100%; margin: 0; }
+    }
+    @keyframes modalIn { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+    .modal-header {
+      padding: 1.25rem 1.25rem 0;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    .modal-titulo { font-size: 1rem; font-weight: 700; }
+    .modal-close {
+      background: none; border: none; font-size: 1.4rem; cursor: pointer;
+      color: var(--texto-suave); padding: .25rem; line-height: 1; border-radius: 4px;
+    }
+    .modal-close:hover { color: var(--texto); background: var(--fundo-alt); }
+    .modal-body { padding: 1.25rem; }
+    .modal-footer { padding: 0 1.25rem 1.25rem; display: flex; justify-content: flex-end; gap: .75rem; }
+
+    /* === FORMS === */
+    .form-group { margin-bottom: 1rem; }
+    .form-group:last-child { margin-bottom: 0; }
+    label {
+      display: block; font-size: .75rem; font-weight: 600;
+      color: var(--texto-suave); margin-bottom: .4rem;
+      text-transform: uppercase; letter-spacing: .04em;
+    }
+    input[type="text"], input[type="number"], input[type="date"],
+    input[type="datetime-local"], textarea, select {
+      width: 100%; padding: .6rem .875rem; border: 1px solid var(--borda);
+      border-radius: 8px; font-size: .9rem; color: var(--texto);
+      background: white; transition: border-color .15s; font-family: inherit;
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none; border-color: var(--verde-claro);
+      box-shadow: 0 0 0 3px rgba(64,145,108,.15);
+    }
+    textarea { resize: vertical; min-height: 90px; }
+
+    .radio-group { display: flex; flex-direction: column; gap: .5rem; }
+    .radio-group-row { flex-direction: row; }
+    .radio-option {
+      display: flex; align-items: center; gap: .6rem;
+      padding: .6rem .875rem; border: 1px solid var(--borda);
+      border-radius: 8px; cursor: pointer; transition: all .15s; flex: 1;
+    }
+    .radio-option:hover { border-color: var(--verde-claro); background: var(--fundo-alt); }
+    .radio-option.selected { border-color: var(--verde-claro); background: #F0FDF4; }
+    .radio-option input[type="radio"] { width: auto; accent-color: var(--verde-claro); flex-shrink: 0; }
+    .radio-option label {
+      margin: 0; font-size: .875rem; text-transform: none;
+      letter-spacing: 0; font-weight: 500; color: var(--texto); cursor: pointer;
+    }
+
+    .form-conditional {
+      display: none; border: 1px dashed var(--borda); border-radius: 8px;
+      padding: 1rem; margin-top: .875rem; background: var(--fundo-alt);
+    }
+    .form-conditional.visible { display: block; }
+
+    .img-preview {
+      max-width: 100%; max-height: 180px; border-radius: 8px;
+      margin-top: .75rem; display: none; border: 1px solid var(--borda);
+      object-fit: contain;
+    }
+    input[type="file"] {
+      padding: .5rem; font-size: .85rem; cursor: pointer;
+    }
+
+    .alert-box { padding: .75rem 1rem; border-radius: 8px; font-size: .875rem; line-height: 1.5; }
+    .alert-warning { background: #FEF3C7; color: #92400E; border: 1px solid #F59E0B; }
+    .alert-danger  { background: #FEE2E2; color: #991B1B; border: 1px solid #EF4444; }
+
+    .confirm-name-input { border-color: var(--erro) !important; }
+
+    /* === FOOTER === */
+    footer {
+      padding: .625rem 1rem; text-align: center;
+      font-size: .75rem; color: var(--texto-suave);
+      border-top: 1px solid var(--borda); background: white;
+    }
+    .storage-warning { color: var(--alerta); font-weight: 600; }
+
+    /* === PAGAMENTOS === */
+    .pagamentos-secao { margin-top: 1.25rem; padding-top: 1.25rem; border-top: 1px solid var(--borda); }
+    .pagamentos-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: .875rem; flex-wrap: wrap; gap: .5rem; }
+    .condicoes-box {
+      background: #F0FDF4; border: 1px solid #BBF7D0; border-radius: 8px;
+      padding: .625rem .875rem; font-size: .82rem; color: var(--texto);
+      line-height: 1.5; margin-bottom: .875rem;
+      display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem;
+    }
+    .condicoes-texto { flex: 1; }
+    .condicoes-label { font-size: .7rem; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--verde-claro); margin-bottom: .2rem; }
+    .progresso-wrap { margin-bottom: .875rem; }
+    .progresso-info { display: flex; justify-content: space-between; font-size: .78rem; margin-bottom: .35rem; }
+    .progresso-pago { font-weight: 700; color: var(--sucesso); }
+    .progresso-total { color: var(--texto-suave); }
+    .progresso-track { height: 8px; background: var(--borda); border-radius: 99px; overflow: hidden; }
+    .progresso-fill { height: 100%; background: var(--sucesso); border-radius: 99px; transition: width .4s ease; }
+    .progresso-fill.completo { background: var(--sucesso); }
+    .progresso-fill.parcial { background: var(--alerta); }
+    .status-pagto-box { font-size: .82rem; margin-bottom: .875rem; }
+    .pagamento-card {
+      border: 1px solid var(--borda); border-radius: 8px; padding: .75rem 1rem;
+      background: white; display: flex; justify-content: space-between;
+      align-items: flex-start; gap: .75rem; margin-bottom: .5rem;
+    }
+    .pagamento-card:last-child { margin-bottom: 0; }
+    .pagamento-valor { font-size: .95rem; font-weight: 700; color: var(--sucesso); }
+    .pagamento-data { font-size: .72rem; color: var(--texto-suave); }
+    .pagamento-desc { font-size: .8rem; color: var(--texto); margin-top: .2rem; }
+    .pagamento-acoes { display: flex; gap: .4rem; align-items: center; flex-shrink: 0; }
+
+    /* === ANEXOS === */
+    .anexo-pill {
+      display: inline-flex; align-items: center; gap: .4rem;
+      background: #EFF6FF; border: 1px solid #BFDBFE; border-radius: 6px;
+      padding: .3rem .6rem; font-size: .78rem; color: #1E40AF;
+      cursor: pointer; transition: background .15s; max-width: 100%;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .anexo-pill:hover { background: #DBEAFE; }
+    .anexo-pill-icon { flex-shrink: 0; font-size: .9rem; }
+    .arquivo-info-box {
+      display: flex; align-items: center; gap: .75rem; margin-top: .75rem;
+      padding: .6rem .875rem; background: var(--fundo-alt);
+      border: 1px solid var(--borda); border-radius: 8px; font-size: .82rem;
+    }
+    .arquivo-info-nome { font-weight: 600; color: var(--texto); word-break: break-all; }
+    .arquivo-info-tamanho { color: var(--texto-suave); white-space: nowrap; }
+    .arquivo-remover {
+      background: none; border: none; cursor: pointer; color: var(--texto-suave);
+      font-size: 1rem; padding: 0 .2rem; margin-left: auto; flex-shrink: 0;
+    }
+    .arquivo-remover:hover { color: var(--erro); }
+
+    /* === UTILITIES === */
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <!-- HEADER -->
+  <header>
+    <div class="header-brand">
+      <span class="logo-sevira">SeVira</span>
+      <span class="logo-sep">·</span>
+      <span class="logo-scope">ScopeGuard</span>
+      <span class="logo-sub">— Proteção de Escopo</span>
+    </div>
+    <button id="btn-voltar" onclick="voltarParaLista()">← Voltar</button>
+  </header>
+
+  <!-- MAIN -->
+  <main>
+
+    <!-- TELA 1: LISTA -->
+    <div id="screen-list" class="screen active">
+      <div class="screen-toolbar">
+        <input type="search" id="busca" class="search-input" placeholder="Buscar projeto ou cliente...">
+        <button class="btn btn-primary" onclick="abrirModalNovoProjeto()">+ Novo Projeto</button>
+      </div>
+      <div id="projetos-grid" class="projetos-grid"></div>
+      <div id="empty-projetos" class="empty-state hidden">
+        <div class="empty-state-icon">📋</div>
+        <p>Nenhum projeto encontrado.</p>
+        <p>Crie seu primeiro projeto clicando em "+ Novo Projeto".</p>
+      </div>
+    </div>
+
+    <!-- TELA 2: PROJETO ABERTO -->
+    <div id="screen-projeto" class="screen">
+      <div class="projeto-layout">
+
+        <!-- Seção A: Escopo Original -->
+        <div class="secao-card">
+          <div class="secao-titulo">Escopo Original</div>
+          <div class="escopo-nome-projeto" id="detalhe-nome"></div>
+          <div class="escopo-meta" id="detalhe-meta"></div>
+          <div class="escopo-texto" id="detalhe-escopo"></div>
+          <div class="escopo-rodape">
+            <span class="escopo-data" id="detalhe-criado"></span>
+            <button class="btn btn-secondary btn-sm" id="btn-editar-escopo" onclick="iniciarEdicaoEscopo()">Editar escopo</button>
+          </div>
+          <!-- Seção de Pagamentos do Projeto -->
+          <div id="secao-pagamentos"></div>
+        </div>
+
+        <!-- Seção B: Alterações -->
+        <div class="secao-card">
+          <div class="secao-titulo">Histórico de Alterações</div>
+          <div class="alteracoes-toolbar">
+            <button class="btn btn-primary btn-sm" onclick="abrirModalAlteracao()">+ Registrar Alteração</button>
+            <button class="btn btn-secondary btn-sm" onclick="exportarEvidencias()">↗ Exportar Evidências</button>
+            <button class="btn btn-secondary btn-sm" onclick="abrirModal('overlay-arquivar')">Arquivar</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--erro)" onclick="abrirModalDeletar()">Excluir</button>
+          </div>
+          <div id="alteracoes-lista" class="alteracoes-lista"></div>
+          <div id="empty-alteracoes" class="empty-state hidden" style="padding:2rem 1rem">
+            <div class="empty-state-icon">📝</div>
+            <p>Nenhuma alteração registrada.</p>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer>
+    <span id="storage-info">Calculando armazenamento...</span>
+  </footer>
+
+  <!-- ======================== MODALS ======================== -->
+
+  <!-- Modal: Novo Projeto -->
+  <div class="modal-overlay" id="overlay-novo-projeto">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-titulo">Novo Projeto</span>
+        <button class="modal-close" onclick="fecharModal('overlay-novo-projeto')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Nome do Projeto *</label>
+          <input type="text" id="np-nome" placeholder="Ex: Site institucional XYZ">
+        </div>
+        <div class="form-group">
+          <label>Cliente *</label>
+          <input type="text" id="np-cliente" placeholder="Ex: João Silva">
+        </div>
+        <div class="form-group">
+          <label>Valor Total (R$)</label>
+          <input type="number" id="np-valor" placeholder="0,00" min="0" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Prazo</label>
+          <input type="date" id="np-prazo">
+        </div>
+        <div class="form-group">
+          <label>Escopo do Projeto *</label>
+          <textarea id="np-escopo" rows="5" placeholder="Descreva detalhadamente tudo que está incluído no projeto..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Como será o pagamento (opcional)</label>
+          <textarea id="np-condicoes" rows="2" placeholder="Ex: 50% na assinatura do contrato, 50% na entrega final..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-novo-projeto')">Cancelar</button>
+        <button class="btn btn-primary" onclick="criarProjeto()">Criar Projeto</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Alteração -->
+  <div class="modal-overlay" id="overlay-alteracao">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-titulo">Registrar Alteração</span>
+        <button class="modal-close" onclick="fecharModal('overlay-alteracao')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="datetime-local" id="alt-data">
+        </div>
+        <div class="form-group">
+          <label>Descrição *</label>
+          <textarea id="alt-descricao" rows="3" placeholder="Descreva o que o cliente pediu..."></textarea>
+        </div>
+        <div class="form-group">
+          <label>Anexo (opcional) <span style="font-weight:400;text-transform:none;letter-spacing:0;color:var(--texto-suave)">— imagem, planilha, PDF, qualquer arquivo até 2 MB</span></label>
+          <input type="file" id="alt-anexo" onchange="previewAnexo('alt-anexo','alt-anexo-info','alt-preview-img')">
+          <div id="alt-anexo-info" class="hidden" style="margin-top:.6rem"></div>
+          <img id="alt-preview-img" class="img-preview" alt="Preview">
+        </div>
+        <div class="form-group">
+          <label>Status *</label>
+          <div class="radio-group" id="alt-status-group">
+            <div class="radio-option" onclick="selecionarStatusAlt('gratis', this)">
+              <input type="radio" name="alt-status" value="gratis">
+              <label>🟢 Incluído grátis</label>
+            </div>
+            <div class="radio-option" onclick="selecionarStatusAlt('cobrado', this)">
+              <input type="radio" name="alt-status" value="cobrado">
+              <label>🟡 Cobrado à parte</label>
+            </div>
+            <div class="radio-option" onclick="selecionarStatusAlt('recusado', this)">
+              <input type="radio" name="alt-status" value="recusado">
+              <label>🔴 Recusado</label>
+            </div>
+          </div>
+        </div>
+        <!-- Campos condicionais: cobrado -->
+        <div class="form-conditional" id="alt-campos-cobrado">
+          <div class="form-group">
+            <label>Complexidade *</label>
+            <select id="alt-complexidade">
+              <option value="">Selecione...</option>
+              <option value="baixa">Baixa</option>
+              <option value="media">Média</option>
+              <option value="alta">Alta</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Valor Cobrado (R$) *</label>
+            <input type="number" id="alt-valor" placeholder="0,00" min="0" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Status do Pagamento *</label>
+            <div class="radio-group radio-group-row" id="alt-pagto-group">
+              <div class="radio-option" onclick="selecionarPagtoAlt('pendente', this)">
+                <input type="radio" name="alt-pagto" value="pendente">
+                <label>Pendente</label>
+              </div>
+              <div class="radio-option" onclick="selecionarPagtoAlt('pago', this)">
+                <input type="radio" name="alt-pagto" value="pago">
+                <label>Pago</label>
+              </div>
+            </div>
+          </div>
+          <!-- Campos condicionais: pago -->
+          <div class="form-conditional" id="alt-campos-pago">
+            <div class="form-group" style="margin-bottom:0">
+              <label>Comprovante (opcional)</label>
+              <input type="file" id="alt-comprovante" accept="image/jpeg,image/png"
+                     onchange="previewImagem('alt-comprovante', 'alt-preview')">
+              <img id="alt-preview" class="img-preview" alt="Preview do comprovante">
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-alteracao')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarAlteracao()">Salvar Alteração</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Marcar como Pago -->
+  <div class="modal-overlay" id="overlay-pagar">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-titulo">Confirmar Pagamento</span>
+        <button class="modal-close" onclick="fecharModal('overlay-pagar')">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:.8rem;color:var(--texto-suave);margin-bottom:.4rem">Alteração:</p>
+        <p style="font-size:.9rem;font-weight:600;margin-bottom:.75rem" id="pagar-descricao"></p>
+        <p style="font-size:1.1rem;font-weight:800;color:var(--verde);margin-bottom:1.25rem" id="pagar-valor"></p>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Comprovante (opcional)</label>
+          <input type="file" id="pagar-comprovante" accept="image/jpeg,image/png"
+                 onchange="previewImagem('pagar-comprovante', 'pagar-preview')">
+          <img id="pagar-preview" class="img-preview" alt="Preview do comprovante">
+        </div>
+        <input type="hidden" id="pagar-alt-id">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-pagar')">Cancelar</button>
+        <button class="btn btn-success" onclick="confirmarPagamento()">Confirmar Pagamento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Visualizar Comprovante -->
+  <div class="modal-overlay" id="overlay-imagem" onclick="if(event.target===this)fecharModal('overlay-imagem')">
+    <div class="modal" style="max-width:720px;background:transparent;box-shadow:none">
+      <div style="display:flex;justify-content:flex-end;margin-bottom:.5rem">
+        <button class="btn btn-secondary btn-sm" onclick="fecharModal('overlay-imagem')">× Fechar</button>
+      </div>
+      <img id="imagem-grande" src="" alt="Comprovante"
+           style="width:100%;border-radius:var(--radius);max-height:80vh;object-fit:contain;background:white;box-shadow:0 8px 32px rgba(0,0,0,.4)">
+    </div>
+  </div>
+
+  <!-- Modal: Editar Escopo -->
+  <div class="modal-overlay" id="overlay-editar-escopo">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-titulo">Editar Escopo Original</span>
+        <button class="modal-close" onclick="fecharModal('overlay-editar-escopo')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert-box alert-warning" style="margin-bottom:1rem">
+          ⚠️ <strong>Atenção:</strong> Editar o escopo original é uma ação séria. Esta operação ficará registrada no histórico e só pode ser realizada <strong>uma única vez</strong>.
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Escopo do Projeto</label>
+          <textarea id="edit-escopo" rows="8"></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-editar-escopo')">Cancelar</button>
+        <button class="btn btn-warning" onclick="salvarEdicaoEscopo()">Confirmar Edição</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Arquivar Projeto -->
+  <div class="modal-overlay" id="overlay-arquivar">
+    <div class="modal" style="max-width:420px">
+      <div class="modal-header">
+        <span class="modal-titulo">Arquivar Projeto</span>
+        <button class="modal-close" onclick="fecharModal('overlay-arquivar')">×</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size:.875rem;color:var(--texto-suave);margin-bottom:1.25rem">
+          Como deseja arquivar este projeto?
+        </p>
+        <div style="display:flex;flex-direction:column;gap:.75rem">
+          <button class="btn btn-success" style="justify-content:center" onclick="arquivarProjeto('concluido')">
+            ✅ Marcar como Concluído
+          </button>
+          <button class="btn btn-secondary" style="justify-content:center;color:var(--erro);border-color:var(--erro)"
+                  onclick="arquivarProjeto('cancelado')">
+            ❌ Marcar como Cancelado
+          </button>
+        </div>
+      </div>
+      <div class="modal-footer" style="padding-top:.5rem">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-arquivar')">Cancelar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Excluir Projeto -->
+  <div class="modal-overlay" id="overlay-deletar">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-header">
+        <span class="modal-titulo">Excluir Projeto</span>
+        <button class="modal-close" onclick="fecharModal('overlay-deletar')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert-box alert-danger" style="margin-bottom:1rem">
+          ⚠️ Esta ação é irreversível. Todos os dados e histórico do projeto serão apagados permanentemente.
+        </div>
+        <p style="font-size:.875rem;margin-bottom:.5rem">
+          Digite o nome do projeto para confirmar:
+        </p>
+        <p style="font-weight:700;margin-bottom:.875rem" id="deletar-nome-confirmar"></p>
+        <input type="text" id="deletar-input" class="confirm-name-input" placeholder="Digite o nome exato do projeto...">
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-deletar')">Cancelar</button>
+        <button class="btn btn-danger" onclick="executarDeletar()">Excluir Definitivamente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Registrar Recebimento -->
+  <div class="modal-overlay" id="overlay-pagamento">
+    <div class="modal">
+      <div class="modal-header">
+        <span class="modal-titulo">Registrar Recebimento</span>
+        <button class="modal-close" onclick="fecharModal('overlay-pagamento')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group">
+          <label>Data *</label>
+          <input type="date" id="pg-data">
+        </div>
+        <div class="form-group">
+          <label>Valor Recebido (R$) *</label>
+          <input type="number" id="pg-valor" placeholder="0,00" min="0.01" step="0.01">
+        </div>
+        <div class="form-group">
+          <label>Descrição (opcional)</label>
+          <input type="text" id="pg-desc" placeholder="Ex: Entrada 50%, Parcela 1/3...">
+        </div>
+        <div class="form-group" style="margin-bottom:0">
+          <label>Comprovante (opcional)</label>
+          <input type="file" id="pg-comprovante" accept="image/jpeg,image/png"
+                 onchange="previewImagem('pg-comprovante','pg-preview')">
+          <img id="pg-preview" class="img-preview" alt="Preview">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-pagamento')">Cancelar</button>
+        <button class="btn btn-success" onclick="salvarPagamento()">Salvar Recebimento</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Editar Condições de Pagamento -->
+  <div class="modal-overlay" id="overlay-condicoes">
+    <div class="modal" style="max-width:460px">
+      <div class="modal-header">
+        <span class="modal-titulo">Condições de Pagamento</span>
+        <button class="modal-close" onclick="fecharModal('overlay-condicoes')">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="form-group" style="margin-bottom:0">
+          <label>Como foi combinado o pagamento</label>
+          <textarea id="cond-texto" rows="3" placeholder="Ex: 50% na assinatura do contrato, 50% na entrega final..."></textarea>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary" onclick="fecharModal('overlay-condicoes')">Cancelar</button>
+        <button class="btn btn-primary" onclick="salvarCondicoes()">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ===================================================
+    // DADOS
+    // ===================================================
+    const STORAGE_KEY = 'scopeguard_data';
+    let projetoAtualId = null;
+
+    function getData() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        return raw ? JSON.parse(raw) : { projetos: [] };
+      } catch { return { projetos: [] }; }
+    }
+
+    function saveData(data) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      atualizarStorageInfo();
+    }
+
+    function generateId() {
+      return Date.now().toString(36) + Math.random().toString(36).substring(2, 9);
+    }
+
+    // ===================================================
+    // UTILITÁRIOS
+    // ===================================================
+    function formatCurrency(val) {
+      if (val == null || val === '') return '—';
+      return 'R$ ' + Number(val).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    function formatDate(iso) {
+      if (!iso) return '—';
+      let d;
+      if (iso.length === 10) {
+        const [y, m, day] = iso.split('-').map(Number);
+        d = new Date(y, m - 1, day);
+      } else {
+        d = new Date(iso);
+      }
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' });
+    }
+
+    function formatDateTime(iso) {
+      if (!iso) return '—';
+      const d = new Date(iso);
+      return d.toLocaleDateString('pt-BR', { day: '2-digit', month: 'short', year: 'numeric' }) +
+        ', ' + d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    }
+
+    function localDatetimeNow() {
+      const d = new Date();
+      const p = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
+    function truncar(str, len = 80) {
+      if (!str) return '';
+      return str.length > len ? str.slice(0, len) + '…' : str;
+    }
+
+    function escH(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    // ===================================================
+    // STORAGE INFO
+    // ===================================================
+    function atualizarStorageInfo() {
+      try {
+        let bytes = 0;
+        for (const k in localStorage) {
+          if (Object.prototype.hasOwnProperty.call(localStorage, k)) {
+            bytes += (localStorage[k].length + k.length) * 2;
+          }
+        }
+        const kb = Math.round(bytes / 1024);
+        const mb = (bytes / (1024 * 1024)).toFixed(2);
+        const el = document.getElementById('storage-info');
+        if (bytes > 4 * 1024 * 1024) {
+          el.innerHTML = `<span class="storage-warning">⚠️ Espaço quase cheio! Usado: ${mb} MB / ~5 MB — Considere exportar e limpar projetos antigos.</span>`;
+        } else {
+          el.textContent = `Armazenamento usado: ${kb} KB / ~5.000 KB`;
+        }
+      } catch (_) {}
+    }
+
+    // ===================================================
+    // TELAS
+    // ===================================================
+    function mostrarTela(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      const isLista = (id === 'screen-list');
+      document.getElementById('btn-voltar').style.display = isLista ? 'none' : 'inline-flex';
+    }
+
+    function voltarParaLista() {
+      projetoAtualId = null;
+      mostrarTela('screen-list');
+      renderizarLista(document.getElementById('busca').value);
+    }
+
+    // ===================================================
+    // MODALS
+    // ===================================================
+    function abrirModal(id) { document.getElementById(id).classList.add('active'); }
+    function fecharModal(id) { document.getElementById(id).classList.remove('active'); }
+
+    // Fechar ao clicar fora (exceto imagem que tem seu próprio handler)
+    document.querySelectorAll('.modal-overlay').forEach(o => {
+      o.addEventListener('click', function(e) {
+        if (e.target === this && this.id !== 'overlay-imagem') fecharModal(this.id);
+      });
+    });
+
+    // ===================================================
+    // TELA 1: LISTA DE PROJETOS
+    // ===================================================
+    function renderizarLista(filtro = '') {
+      const data = getData();
+      const grid = document.getElementById('projetos-grid');
+      const empty = document.getElementById('empty-projetos');
+
+      let projetos = data.projetos;
+      if (filtro.trim()) {
+        const f = filtro.trim().toLowerCase();
+        projetos = projetos.filter(p =>
+          p.nome.toLowerCase().includes(f) || p.cliente.toLowerCase().includes(f)
+        );
+      }
+
+      if (projetos.length === 0) {
+        grid.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+      grid.innerHTML = projetos.map(renderCardProjeto).join('');
+    }
+
+    function renderCardProjeto(p) {
+      const alt = p.alteracoes || [];
+      const cobradas = alt.filter(a => a.status === 'cobrado');
+      const pendente = cobradas.filter(a => a.pagamento === 'pendente').reduce((s, a) => s + (a.valor || 0), 0);
+      const totalAlt = alt.length;
+
+      let resumoAlt;
+      if (totalAlt === 0) {
+        resumoAlt = 'Sem alterações registradas';
+      } else if (pendente > 0) {
+        resumoAlt = `${totalAlt} alteraç${totalAlt > 1 ? 'ões' : 'ão'} · <span class="resumo-pendente">${formatCurrency(pendente)} pendente</span>`;
+      } else {
+        resumoAlt = `${totalAlt} alteraç${totalAlt > 1 ? 'ões' : 'ão'} · <span class="resumo-pago">tudo pago ✓</span>`;
+      }
+
+      // Pagamentos do projeto principal
+      const pgs = p.pagamentos || [];
+      const recebido = pgs.reduce((s, g) => s + (g.valor || 0), 0);
+      const total = p.valorTotal || null;
+      let resumoPagto = '';
+      if (recebido > 0 || total) {
+        if (total) {
+          const totalPago = recebido >= total;
+          const pct = Math.min(100, Math.round((recebido / total) * 100));
+          if (totalPago) {
+            resumoPagto = `💰 <span class="resumo-pago">Totalmente pago ✓</span>`;
+          } else {
+            resumoPagto = `💰 ${formatCurrency(recebido)} de ${formatCurrency(total)} recebido (${pct}%)`;
+          }
+        } else {
+          resumoPagto = `💰 ${formatCurrency(recebido)} recebido`;
+        }
+      }
+
+      const bCls = { ativo: 'badge-ativo', concluido: 'badge-concluido', cancelado: 'badge-cancelado' };
+      const bLbl = { ativo: 'Ativo', concluido: 'Concluído', cancelado: 'Cancelado' };
+      const st = p.status || 'ativo';
+
+      return `
+        <div class="projeto-card">
+          <div class="projeto-card-header">
+            <div>
+              <div class="projeto-card-nome">${escH(p.nome)}</div>
+              <div class="projeto-card-cliente">${escH(p.cliente)}</div>
+            </div>
+            <span class="badge ${bCls[st] || 'badge-ativo'}">${bLbl[st] || st}</span>
+          </div>
+          <div class="projeto-card-meta">
+            ${p.prazo ? `<span>📅 ${formatDate(p.prazo)}</span>` : ''}
+            ${p.valorTotal ? `<span>💰 ${formatCurrency(p.valorTotal)}</span>` : ''}
+          </div>
+          ${resumoPagto ? `<div class="projeto-card-resumo" style="font-size:.8rem">${resumoPagto}</div>` : ''}
+          <div class="projeto-card-resumo">${resumoAlt}</div>
+          <button class="btn btn-primary btn-sm" onclick="abrirProjeto('${p.id}')">Abrir projeto →</button>
+        </div>`;
+    }
+
+    // ===================================================
+    // TELA 2: PROJETO ABERTO
+    // ===================================================
+    function abrirProjeto(id) {
+      projetoAtualId = id;
+      mostrarTela('screen-projeto');
+      renderizarDetalhe();
+      window.scrollTo(0, 0);
+    }
+
+    function renderizarDetalhe() {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return voltarParaLista();
+
+      // Seção A
+      document.getElementById('detalhe-nome').textContent = p.nome;
+      document.getElementById('detalhe-escopo').textContent = p.escopo;
+      document.getElementById('detalhe-criado').textContent = 'Criado em ' + formatDate(p.criadoEm);
+
+      const bCls = { ativo: 'badge-ativo', concluido: 'badge-concluido', cancelado: 'badge-cancelado' };
+      const bLbl = { ativo: 'Ativo', concluido: 'Concluído', cancelado: 'Cancelado' };
+      const st = p.status || 'ativo';
+
+      document.getElementById('detalhe-meta').innerHTML = `
+        <div class="escopo-meta-item">👤 Cliente: <strong>${escH(p.cliente)}</strong></div>
+        ${p.valorTotal ? `<div class="escopo-meta-item">💰 Valor total: <strong>${formatCurrency(p.valorTotal)}</strong></div>` : ''}
+        ${p.prazo ? `<div class="escopo-meta-item">📅 Prazo: <strong>${formatDate(p.prazo)}</strong></div>` : ''}
+        <div class="escopo-meta-item">
+          <span class="badge ${bCls[st]}">${bLbl[st]}</span>
+        </div>`;
+
+      const btnEditar = document.getElementById('btn-editar-escopo');
+      btnEditar.style.display = p.escopoEditado ? 'none' : '';
+
+      // Pagamentos
+      renderizarPagamentos(p);
+
+      // Seção B
+      renderizarAlteracoes(p);
+    }
+
+    function renderizarAlteracoes(p) {
+      const lista = document.getElementById('alteracoes-lista');
+      const empty = document.getElementById('empty-alteracoes');
+      const alt = p.alteracoes || [];
+
+      if (alt.length === 0) {
+        lista.innerHTML = '';
+        empty.classList.remove('hidden');
+        return;
+      }
+      empty.classList.add('hidden');
+
+      const sorted = [...alt].sort((a, b) => new Date(b.data) - new Date(a.data));
+      lista.innerHTML = sorted.map(renderAlteracao).join('');
+    }
+
+    function renderAlteracao(a) {
+      const sLbl = { gratis: '🟢 Incluído grátis', cobrado: '🟡 Cobrado à parte', recusado: '🔴 Recusado' };
+      const sCls = { gratis: 'badge-gratis', cobrado: 'badge-cobrado', recusado: 'badge-recusado' };
+      const cLbl = { baixa: 'Baixa', media: 'Média', alta: 'Alta' };
+
+      let corpo = '';
+      if (a.status === 'cobrado') {
+        const pCls = a.pagamento === 'pago' ? 'badge-pago' : 'badge-pendente';
+        const pLbl = a.pagamento === 'pago' ? '✓ Pago' : 'Pendente';
+
+        let comprovante = '';
+        if (a.pagamento === 'pago') {
+          comprovante = a.comprovante
+            ? `<img src="${a.comprovante}" class="comprovante-thumb" onclick="verComprovante('${a.id}')" alt="Comprovante" title="Clique para ampliar">`
+            : `<span style="font-size:.75rem;color:var(--texto-suave);font-style:italic">Sem comprovante</span>`;
+        }
+
+        corpo = `
+          <div class="alteracao-detalhes">
+            ${a.complexidade ? `<span class="complexidade-badge">${cLbl[a.complexidade] || a.complexidade}</span>` : ''}
+            <span class="alteracao-valor">${formatCurrency(a.valor)}</span>
+            <span class="badge ${pCls}">${pLbl}</span>
+            ${comprovante}
+          </div>
+          <div class="alteracao-actions">
+            ${a.pagamento === 'pendente' ? `<button class="btn btn-success btn-sm" onclick="abrirModalPagar('${a.id}')">Marcar como pago</button>` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="excluirAlteracao('${a.id}')" title="Excluir alteração" style="font-size:1rem">🗑</button>
+          </div>`;
+      } else {
+        corpo = `
+          <div class="alteracao-actions">
+            <button class="btn btn-ghost btn-sm" onclick="excluirAlteracao('${a.id}')" title="Excluir alteração" style="font-size:1rem">🗑</button>
+          </div>`;
+      }
+
+      // Render do anexo (qualquer tipo)
+      let anexoHtml = '';
+      if (a.anexo) {
+        const isImg = a.anexo.tipo && a.anexo.tipo.startsWith('image/');
+        if (isImg) {
+          anexoHtml = `<div style="margin-bottom:.5rem">
+            <img src="${a.anexo.dados}" class="comprovante-thumb" style="width:56px;height:56px"
+                 onclick="verAnexoImagem('${a.id}')" alt="${escH(a.anexo.nome)}" title="${escH(a.anexo.nome)}">
+          </div>`;
+        } else {
+          anexoHtml = `<div style="margin-bottom:.5rem">
+            <span class="anexo-pill" onclick="downloadAnexo('${a.id}')" title="Baixar ${escH(a.anexo.nome)}">
+              <span class="anexo-pill-icon">${iconeArquivo(a.anexo.tipo)}</span>
+              ${escH(a.anexo.nome)}
+              ${a.anexo.tamanho ? `<span style="color:#93C5FD;font-size:.7rem">${formatBytes(a.anexo.tamanho)}</span>` : ''}
+            </span>
+          </div>`;
+        }
+      }
+
+      return `
+        <div class="alteracao-card">
+          <div class="alteracao-header">
+            <span class="alteracao-data">${formatDateTime(a.data)}</span>
+            <span class="badge ${sCls[a.status] || ''}">${sLbl[a.status] || a.status}</span>
+          </div>
+          <div class="alteracao-descricao">${escH(a.descricao)}</div>
+          ${anexoHtml}
+          ${corpo}
+        </div>`;
+    }
+
+    // ===================================================
+    // MODAL: NOVO PROJETO
+    // ===================================================
+    function abrirModalNovoProjeto() {
+      ['np-nome', 'np-cliente', 'np-valor', 'np-prazo', 'np-escopo', 'np-condicoes'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      });
+      abrirModal('overlay-novo-projeto');
+      setTimeout(() => document.getElementById('np-nome').focus(), 120);
+    }
+
+    function criarProjeto() {
+      const nome = document.getElementById('np-nome').value.trim();
+      const cliente = document.getElementById('np-cliente').value.trim();
+      const valor = parseFloat(document.getElementById('np-valor').value) || null;
+      const prazo = document.getElementById('np-prazo').value || null;
+      const escopo = document.getElementById('np-escopo').value.trim();
+
+      if (!nome)   { alert('Nome do projeto é obrigatório.'); return; }
+      if (!cliente){ alert('Nome do cliente é obrigatório.'); return; }
+      if (!escopo) { alert('Escopo do projeto é obrigatório.'); return; }
+
+      const condicoes = document.getElementById('np-condicoes').value.trim();
+      const data = getData();
+      data.projetos.unshift({
+        id: generateId(), nome, cliente, valorTotal: valor, prazo, escopo,
+        condicoesPagamento: condicoes || null,
+        criadoEm: new Date().toISOString(), status: 'ativo',
+        escopoEditado: false, alteracoes: [], pagamentos: []
+      });
+      saveData(data);
+      fecharModal('overlay-novo-projeto');
+      renderizarLista(document.getElementById('busca').value);
+    }
+
+    // ===================================================
+    // MODAL: REGISTRAR ALTERAÇÃO
+    // ===================================================
+    let _altStatus = null;
+    let _altPagto = null;
+
+    function abrirModalAlteracao() {
+      _altStatus = null;
+      _altPagto = null;
+      document.getElementById('alt-data').value = localDatetimeNow();
+      document.getElementById('alt-descricao').value = '';
+      document.getElementById('alt-complexidade').value = '';
+      document.getElementById('alt-valor').value = '';
+      document.getElementById('alt-anexo').value = '';
+      document.getElementById('alt-anexo-info').className = 'hidden';
+      document.getElementById('alt-anexo-info').innerHTML = '';
+      document.getElementById('alt-preview-img').style.display = 'none';
+      document.getElementById('alt-comprovante').value = '';
+      document.getElementById('alt-preview').style.display = 'none';
+      document.getElementById('alt-campos-cobrado').classList.remove('visible');
+      document.getElementById('alt-campos-pago').classList.remove('visible');
+      document.querySelectorAll('#alt-status-group .radio-option, #alt-pagto-group .radio-option')
+        .forEach(el => { el.classList.remove('selected'); el.querySelector('input').checked = false; });
+      abrirModal('overlay-alteracao');
+      setTimeout(() => document.getElementById('alt-data').focus(), 120);
+    }
+
+    function selecionarStatusAlt(status, el) {
+      _altStatus = status;
+      document.querySelectorAll('#alt-status-group .radio-option').forEach(e => e.classList.remove('selected'));
+      el.classList.add('selected');
+      el.querySelector('input').checked = true;
+      document.getElementById('alt-campos-cobrado').classList.toggle('visible', status === 'cobrado');
+      if (status !== 'cobrado') {
+        _altPagto = null;
+        document.getElementById('alt-campos-pago').classList.remove('visible');
+        document.querySelectorAll('#alt-pagto-group .radio-option')
+          .forEach(e => { e.classList.remove('selected'); e.querySelector('input').checked = false; });
+      }
+    }
+
+    function selecionarPagtoAlt(pagto, el) {
+      _altPagto = pagto;
+      document.querySelectorAll('#alt-pagto-group .radio-option').forEach(e => e.classList.remove('selected'));
+      el.classList.add('selected');
+      el.querySelector('input').checked = true;
+      document.getElementById('alt-campos-pago').classList.toggle('visible', pagto === 'pago');
+    }
+
+    function salvarAlteracao() {
+      const dataVal = document.getElementById('alt-data').value;
+      const descricao = document.getElementById('alt-descricao').value.trim();
+
+      if (!dataVal)   { alert('Data é obrigatória.'); return; }
+      if (!descricao) { alert('Descrição é obrigatória.'); return; }
+      if (!_altStatus){ alert('Selecione o status da alteração.'); return; }
+
+      // Capturar anexo (qualquer tipo de arquivo)
+      const anexoInfo = document.getElementById('alt-anexo-info');
+      const anexoDados = anexoInfo._anexoData || null;
+
+      const novaAlt = {
+        id: generateId(),
+        data: new Date(dataVal).toISOString(),
+        descricao,
+        status: _altStatus,
+        anexo: anexoDados,
+        comprovante: null
+      };
+
+      if (_altStatus === 'cobrado') {
+        const complexidade = document.getElementById('alt-complexidade').value;
+        const valor = parseFloat(document.getElementById('alt-valor').value);
+        if (!complexidade) { alert('Selecione a complexidade.'); return; }
+        if (!valor || valor <= 0) { alert('Informe o valor cobrado.'); return; }
+        if (!_altPagto) { alert('Selecione o status do pagamento.'); return; }
+
+        novaAlt.complexidade = complexidade;
+        novaAlt.valor = valor;
+        novaAlt.pagamento = _altPagto;
+
+        if (_altPagto === 'pago') {
+          const preview = document.getElementById('alt-preview');
+          if (preview.style.display !== 'none' && preview.src) {
+            novaAlt.comprovante = preview.src;
+          }
+        }
+      }
+
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      p.alteracoes.push(novaAlt);
+      saveData(data);
+      fecharModal('overlay-alteracao');
+      renderizarAlteracoes(p);
+    }
+
+    // ===================================================
+    // MODAL: MARCAR COMO PAGO
+    // ===================================================
+    function abrirModalPagar(altId) {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      const a = p && p.alteracoes.find(x => x.id === altId);
+      if (!a) return;
+
+      document.getElementById('pagar-descricao').textContent = truncar(a.descricao);
+      document.getElementById('pagar-valor').textContent = formatCurrency(a.valor);
+      document.getElementById('pagar-alt-id').value = altId;
+      document.getElementById('pagar-comprovante').value = '';
+      document.getElementById('pagar-preview').style.display = 'none';
+      abrirModal('overlay-pagar');
+    }
+
+    function confirmarPagamento() {
+      const altId = document.getElementById('pagar-alt-id').value;
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      const a = p && p.alteracoes.find(x => x.id === altId);
+      if (!a) return;
+
+      a.pagamento = 'pago';
+      const preview = document.getElementById('pagar-preview');
+      if (preview.style.display !== 'none' && preview.src) {
+        a.comprovante = preview.src;
+      }
+
+      saveData(data);
+      fecharModal('overlay-pagar');
+      renderizarAlteracoes(p);
+    }
+
+    // ===================================================
+    // VISUALIZAR COMPROVANTE
+    // ===================================================
+    function verComprovante(altId) {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      const a = p && p.alteracoes.find(x => x.id === altId);
+      if (!a || !a.comprovante) return;
+      document.getElementById('imagem-grande').src = a.comprovante;
+      abrirModal('overlay-imagem');
+    }
+
+    // ===================================================
+    // EDITAR ESCOPO
+    // ===================================================
+    function iniciarEdicaoEscopo() {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p || p.escopoEditado) return;
+      document.getElementById('edit-escopo').value = p.escopo;
+      abrirModal('overlay-editar-escopo');
+    }
+
+    function salvarEdicaoEscopo() {
+      const novoEscopo = document.getElementById('edit-escopo').value.trim();
+      if (!novoEscopo) { alert('O escopo não pode ficar vazio.'); return; }
+
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+
+      p.escopo = novoEscopo;
+      p.escopoEditado = true;
+      p.alteracoes.push({
+        id: generateId(),
+        data: new Date().toISOString(),
+        descricao: `[Sistema] Escopo original editado em ${formatDateTime(new Date().toISOString())}`,
+        status: 'gratis',
+        comprovante: null
+      });
+
+      saveData(data);
+      fecharModal('overlay-editar-escopo');
+      renderizarDetalhe();
+    }
+
+    // ===================================================
+    // ARQUIVAR PROJETO
+    // ===================================================
+    function arquivarProjeto(status) {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      p.status = status;
+      saveData(data);
+      fecharModal('overlay-arquivar');
+      renderizarDetalhe();
+    }
+
+    // ===================================================
+    // EXCLUIR ALTERAÇÃO
+    // ===================================================
+    function excluirAlteracao(altId) {
+      if (!confirm('Excluir esta alteração? Esta ação não pode ser desfeita.')) return;
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      p.alteracoes = p.alteracoes.filter(a => a.id !== altId);
+      saveData(data);
+      renderizarAlteracoes(p);
+    }
+
+    // ===================================================
+    // EXCLUIR PROJETO
+    // ===================================================
+    function abrirModalDeletar() {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      document.getElementById('deletar-nome-confirmar').textContent = p.nome;
+      document.getElementById('deletar-input').value = '';
+      abrirModal('overlay-deletar');
+      setTimeout(() => document.getElementById('deletar-input').focus(), 120);
+    }
+
+    function executarDeletar() {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      const typed = document.getElementById('deletar-input').value.trim();
+      if (typed !== p.nome) {
+        alert('O nome digitado não confere com o nome do projeto. Tente novamente.');
+        return;
+      }
+      data.projetos = data.projetos.filter(x => x.id !== projetoAtualId);
+      saveData(data);
+      fecharModal('overlay-deletar');
+      voltarParaLista();
+    }
+
+    // ===================================================
+    // PREVIEW DE IMAGEM
+    // ===================================================
+    function previewImagem(inputId, previewId) {
+      const file = document.getElementById(inputId).files[0];
+      const preview = document.getElementById(previewId);
+      if (!file) { preview.style.display = 'none'; return; }
+
+      if (file.size > 2 * 1024 * 1024) {
+        alert('Imagem muito grande. Comprime a imagem antes de anexar. (Limite: 2 MB)');
+        document.getElementById(inputId).value = '';
+        preview.style.display = 'none';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        preview.src = e.target.result;
+        preview.style.display = 'block';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // ===================================================
+    // EXPORTAR EVIDÊNCIAS
+    // ===================================================
+    function exportarEvidencias() {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+
+      const alt = p.alteracoes || [];
+      const cobradas = alt.filter(a => a.status === 'cobrado');
+      const gratis   = alt.filter(a => a.status === 'gratis').length;
+      const recusadas = alt.filter(a => a.status === 'recusado').length;
+      const totalCobrado  = cobradas.reduce((s, a) => s + (a.valor || 0), 0);
+      const totalPago     = cobradas.filter(a => a.pagamento === 'pago').reduce((s, a) => s + (a.valor || 0), 0);
+      const totalPendente = cobradas.filter(a => a.pagamento === 'pendente').reduce((s, a) => s + (a.valor || 0), 0);
+      const agora = new Date().toLocaleString('pt-BR');
+      const cLbl = { baixa: 'Baixa', media: 'Média', alta: 'Alta' };
+      const sLbl = { gratis: '🟢 Incluído grátis', cobrado: '🟡 Cobrado à parte', recusado: '🔴 Recusado' };
+      const sCor = { gratis: { bg: '#D1FAE5', fg: '#065F46' }, cobrado: { bg: '#FEF3C7', fg: '#92400E' }, recusado: { bg: '#FEE2E2', fg: '#991B1B' } };
+      const bLbl = { ativo: 'Ativo', concluido: 'Concluído', cancelado: 'Cancelado' };
+
+      const sorted = [...alt].sort((a, b) => new Date(a.data) - new Date(b.data));
+
+      const altRows = sorted.map(a => {
+        const cor = sCor[a.status] || sCor.gratis;
+        let extra = '';
+        if (a.status === 'cobrado') {
+          const pago = a.pagamento === 'pago';
+          extra = `
+            <p style="margin:.35rem 0"><strong>Complexidade:</strong> ${cLbl[a.complexidade] || a.complexidade || '—'}</p>
+            <p style="margin:.35rem 0"><strong>Valor:</strong> ${formatCurrency(a.valor)}</p>
+            <p style="margin:.35rem 0"><strong>Pagamento:</strong> ${pago ? '✓ Pago' : '⏳ Pendente'}</p>
+            ${a.comprovante ? `<p style="margin:.5rem 0 .25rem"><strong>Comprovante:</strong></p>
+              <img src="${a.comprovante}" style="max-width:280px;border-radius:8px;display:block;margin-top:.25rem;border:1px solid #E5E7EB">` : ''}`;
+        }
+        // Anexo no relatório
+        let anexoExport = '';
+        if (a.anexo) {
+          const isImg = a.anexo.tipo && a.anexo.tipo.startsWith('image/');
+          if (isImg) {
+            anexoExport = `<div style="margin-top:.75rem"><p style="font-size:.8rem;margin:0 0 .35rem"><strong>📎 Anexo:</strong> ${escH(a.anexo.nome)}</p><img src="${a.anexo.dados}" style="max-width:280px;border-radius:6px;border:1px solid #E5E7EB"></div>`;
+          } else {
+            anexoExport = `<div style="margin-top:.75rem;font-size:.8rem"><strong>📎 Anexo:</strong> ${escH(iconeArquivo(a.anexo.tipo))} ${escH(a.anexo.nome)}${a.anexo.tamanho ? ` (${formatBytes(a.anexo.tamanho)})` : ''} <em style="color:#6B7280">— arquivo não embutível; disponível no ScopeGuard</em></div>`;
+          }
+        }
+
+        return `
+          <div style="border:1px solid #E5E7EB;border-radius:8px;padding:1rem;margin-bottom:1rem;background:#F8F9FA">
+            <p style="font-size:.78rem;color:#6B7280;margin:0 0 .4rem">${formatDateTime(a.data)}</p>
+            <p style="margin:0 0 .6rem;font-size:.9rem;line-height:1.5">${escH(a.descricao)}</p>
+            <span style="display:inline-block;padding:.2rem .6rem;border-radius:99px;font-size:.73rem;font-weight:600;background:${cor.bg};color:${cor.fg}">${sLbl[a.status]}</span>
+            ${extra ? `<div style="margin-top:.75rem;font-size:.85rem">${extra}</div>` : ''}
+            ${anexoExport}
+          </div>`;
+      }).join('');
+
+      const html = `<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <title>ScopeGuard — Evidências — ${escH(p.nome)}</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;max-width:820px;margin:0 auto;padding:2rem 1.5rem;color:#1F2937}
+    h2{color:#2D6A4F;border-bottom:2px solid #E5E7EB;padding-bottom:.5rem;margin:2rem 0 1rem}
+    .meta{background:#F8F9FA;border-radius:8px;padding:1rem 1.25rem;margin:.75rem 0;font-size:.9rem;line-height:1.8}
+    .escopo{background:#F0FDF4;border:1px solid #40916C;border-radius:8px;padding:1rem;white-space:pre-wrap;font-size:.875rem;line-height:1.65;margin:.75rem 0}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.875rem;margin:.75rem 0}
+    @media(max-width:600px){.grid{grid-template-columns:repeat(2,1fr)}}
+    .card{background:#F8F9FA;border-radius:8px;padding:.875rem;text-align:center}
+    .card .n{font-size:1.4rem;font-weight:800;color:#1B4332}
+    .card .l{font-size:.72rem;color:#6B7280;margin-top:.25rem}
+    footer{margin-top:3rem;padding-top:1rem;border-top:1px solid #E5E7EB;font-size:.75rem;color:#6B7280;text-align:center;line-height:1.8}
+    .btn-print{background:#1B4332;color:white;border:none;padding:.75rem 1.5rem;border-radius:8px;cursor:pointer;font-size:.95rem;margin-bottom:1.5rem;font-family:inherit}
+    @media print{.btn-print{display:none}}
+  </style>
+</head>
+<body>
+  <button class="btn-print" onclick="window.print()">🖨️ Imprimir / Salvar PDF</button>
+  <div style="display:flex;align-items:center;gap:1rem;margin-bottom:2rem;padding-bottom:1.25rem;border-bottom:2px solid #1B4332">
+    <div>
+      <div style="font-size:.85rem;font-weight:800;color:#D4A017;letter-spacing:-.3px">SeVira</div>
+      <h1 style="margin:.2rem 0 .25rem;font-size:1.4rem;color:#1B4332">ScopeGuard — Relatório de Evidências</h1>
+      <p style="color:#6B7280;font-size:.82rem;margin:0">Gerado em ${agora}</p>
+    </div>
+  </div>
+
+  <h2>Dados do Projeto</h2>
+  <div class="meta">
+    <p><strong>Projeto:</strong> ${escH(p.nome)}</p>
+    <p><strong>Cliente:</strong> ${escH(p.cliente)}</p>
+    ${p.valorTotal ? `<p><strong>Valor total contratado:</strong> ${formatCurrency(p.valorTotal)}</p>` : ''}
+    ${p.prazo ? `<p><strong>Prazo:</strong> ${formatDate(p.prazo)}</p>` : ''}
+    <p><strong>Status:</strong> ${bLbl[p.status] || p.status}</p>
+  </div>
+
+  <h2>Escopo Original</h2>
+  <div class="escopo">${escH(p.escopo)}</div>
+  <p style="font-size:.78rem;color:#6B7280">Definido em ${formatDate(p.criadoEm)}</p>
+
+  <h2>Resumo de Alterações</h2>
+  <div class="grid">
+    <div class="card"><div class="n">${alt.length}</div><div class="l">Total de alterações</div></div>
+    <div class="card"><div class="n">${gratis}</div><div class="l">Incluídas grátis</div></div>
+    <div class="card"><div class="n">${cobradas.length}</div><div class="l">Cobradas à parte</div></div>
+    <div class="card"><div class="n">${recusadas}</div><div class="l">Recusadas</div></div>
+    <div class="card"><div class="n" style="color:#10B981">${formatCurrency(totalPago)}</div><div class="l">Valor pago</div></div>
+    <div class="card"><div class="n" style="color:#F59E0B">${formatCurrency(totalPendente)}</div><div class="l">Valor pendente</div></div>
+  </div>
+  ${cobradas.length > 0 ? `<p style="font-size:.82rem;color:#6B7280;margin-top:.5rem">Total cobrado à parte: <strong>${formatCurrency(totalCobrado)}</strong></p>` : ''}
+
+  <h2>Pagamentos do Projeto</h2>
+  ${p.condicoesPagamento ? `<div style="background:#F0FDF4;border:1px solid #BBF7D0;border-radius:8px;padding:.75rem 1rem;margin-bottom:1rem;font-size:.875rem"><strong>Como foi combinado:</strong> ${escH(p.condicoesPagamento)}</div>` : ''}
+  ${(() => {
+    const pgs = p.pagamentos || [];
+    const recebido = pgs.reduce((s,g) => s+(g.valor||0), 0);
+    const total = p.valorTotal;
+    if (pgs.length === 0 && !total) return '<p style="color:#6B7280;font-style:italic">Nenhum recebimento registrado.</p>';
+    let html = '';
+    if (total) {
+      const pct = Math.min(100, Math.round((recebido/total)*100));
+      const falta = Math.max(0, total - recebido);
+      html += `<div style="margin-bottom:1rem">
+        <div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:.35rem">
+          <strong style="color:#10B981">${formatCurrency(recebido)} recebido</strong>
+          <span style="color:#6B7280">de ${formatCurrency(total)} (${pct}%)</span>
+        </div>
+        <div style="height:10px;background:#E5E7EB;border-radius:99px;overflow:hidden">
+          <div style="height:100%;width:${pct}%;background:${pct>=100?'#10B981':'#F59E0B'};border-radius:99px"></div>
+        </div>
+        <p style="font-size:.82rem;margin-top:.5rem">${pct>=100 ? '<strong style="color:#10B981">✅ Projeto totalmente pago</strong>' : `<span style="color:#F59E0B">⏳ Faltam ${formatCurrency(falta)}</span>`}</p>
+      </div>`;
+    }
+    if (pgs.length > 0) {
+      const sorted = [...pgs].sort((a,b) => new Date(a.data)-new Date(b.data));
+      html += sorted.map(g => `
+        <div style="border:1px solid #E5E7EB;border-radius:8px;padding:.75rem 1rem;margin-bottom:.5rem;display:flex;gap:1rem;align-items:flex-start;background:#F8F9FA">
+          <div style="flex:1">
+            <div style="font-size:.75rem;color:#6B7280">${formatDate(g.data)}</div>
+            <div style="font-size:1rem;font-weight:700;color:#10B981">${formatCurrency(g.valor)}</div>
+            ${g.descricao ? `<div style="font-size:.82rem;color:#1F2937;margin-top:.2rem">${escH(g.descricao)}</div>` : ''}
+          </div>
+          ${g.comprovante ? `<img src="${g.comprovante}" style="width:64px;height:64px;object-fit:cover;border-radius:6px;border:1px solid #E5E7EB">` : ''}
+        </div>`).join('');
+    } else {
+      html += '<p style="color:#6B7280;font-style:italic;font-size:.875rem">Nenhum recebimento registrado.</p>';
+    }
+    return html;
+  })()}
+
+  <h2>Histórico Completo de Alterações</h2>
+  ${alt.length === 0 ? '<p style="color:#6B7280;font-style:italic">Nenhuma alteração registrada.</p>' : altRows}
+
+  <footer>
+    <p>Documento gerado pelo ScopeGuard para fins de registro e evidência de scope creep.</p>
+    <p>Data e hora de geração: ${agora}</p>
+  </footer>
+</body>
+</html>`;
+
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const aba = window.open(url, '_blank');
+      if (!aba) alert('Permita pop-ups para abrir o relatório em nova aba.');
+    }
+
+    // ===================================================
+    // ANEXOS (QUALQUER TIPO DE ARQUIVO)
+    // ===================================================
+    function iconeArquivo(tipo) {
+      if (!tipo) return '📎';
+      if (tipo.startsWith('image/')) return '🖼️';
+      if (tipo === 'application/pdf') return '📄';
+      if (tipo.includes('sheet') || tipo.includes('excel') || tipo === 'text/csv') return '📊';
+      if (tipo.includes('word') || tipo.includes('document') || tipo.includes('opendocument.text')) return '📝';
+      if (tipo.includes('presentation') || tipo.includes('powerpoint')) return '📑';
+      if (tipo.includes('zip') || tipo.includes('rar') || tipo.includes('compress') || tipo.includes('archive')) return '📦';
+      return '📎';
+    }
+
+    function formatBytes(bytes) {
+      if (!bytes) return '';
+      if (bytes < 1024) return bytes + ' B';
+      if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+      return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+    }
+
+    function previewAnexo(inputId, infoId, previewImgId) {
+      const file = document.getElementById(inputId).files[0];
+      const infoEl = document.getElementById(infoId);
+      const previewImg = document.getElementById(previewImgId);
+
+      // Limpar estado anterior
+      infoEl._anexoData = null;
+      infoEl.className = 'hidden';
+      infoEl.innerHTML = '';
+      if (previewImg) previewImg.style.display = 'none';
+
+      if (!file) return;
+
+      if (file.size > 2 * 1024 * 1024) {
+        alert(`Arquivo muito grande (${formatBytes(file.size)}). O limite é 2 MB. Compacte o arquivo antes de anexar.`);
+        document.getElementById(inputId).value = '';
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = e => {
+        const dados = e.target.result;
+        const isImagem = file.type.startsWith('image/');
+
+        // Salvar metadados no elemento para recuperar no salvar
+        infoEl._anexoData = { nome: file.nome || file.name, tipo: file.type, dados, tamanho: file.size };
+
+        if (isImagem && previewImg) {
+          previewImg.src = dados;
+          previewImg.style.display = 'block';
+          infoEl.className = 'hidden';
+        } else {
+          infoEl.className = 'arquivo-info-box';
+          infoEl.innerHTML = `
+            <span style="font-size:1.5rem;line-height:1">${iconeArquivo(file.type)}</span>
+            <div style="flex:1;min-width:0">
+              <div class="arquivo-info-nome">${escH(file.name)}</div>
+              <div class="arquivo-info-tamanho">${formatBytes(file.size)}</div>
+            </div>
+            <button class="arquivo-remover" onclick="limparAnexo('${inputId}','${infoId}','${previewImgId}')" title="Remover">×</button>`;
+        }
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function limparAnexo(inputId, infoId, previewImgId) {
+      document.getElementById(inputId).value = '';
+      const infoEl = document.getElementById(infoId);
+      infoEl._anexoData = null;
+      infoEl.className = 'hidden';
+      infoEl.innerHTML = '';
+      const previewImg = document.getElementById(previewImgId);
+      if (previewImg) previewImg.style.display = 'none';
+    }
+
+    function downloadAnexo(altId) {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      const a = p && (p.alteracoes || []).find(x => x.id === altId);
+      if (!a || !a.anexo) return;
+      const link = document.createElement('a');
+      link.href = a.anexo.dados;
+      link.download = a.anexo.nome || 'anexo';
+      link.click();
+    }
+
+    function verAnexoImagem(altId) {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      const a = p && (p.alteracoes || []).find(x => x.id === altId);
+      if (!a || !a.anexo) return;
+      document.getElementById('imagem-grande').src = a.anexo.dados;
+      abrirModal('overlay-imagem');
+    }
+
+    // ===================================================
+    // PAGAMENTOS DO PROJETO
+    // ===================================================
+    function renderizarPagamentos(p) {
+      const el = document.getElementById('secao-pagamentos');
+      if (!el) return;
+      const pgs = p.pagamentos || [];
+      const total = p.valorTotal || null;
+      const recebido = pgs.reduce((s, g) => s + (g.valor || 0), 0);
+      const falta = total ? Math.max(0, total - recebido) : null;
+      const pct = total ? Math.min(100, Math.round((recebido / total) * 100)) : null;
+      const totalPago = recebido >= (total || Infinity);
+
+      let barraHtml = '';
+      if (total) {
+        const fillClass = totalPago ? 'completo' : 'parcial';
+        barraHtml = `
+          <div class="progresso-wrap">
+            <div class="progresso-info">
+              <span class="progresso-pago">${formatCurrency(recebido)} recebido</span>
+              <span class="progresso-total">de ${formatCurrency(total)} (${pct}%)</span>
+            </div>
+            <div class="progresso-track">
+              <div class="progresso-fill ${fillClass}" style="width:${pct}%"></div>
+            </div>
+          </div>
+          <div class="status-pagto-box">
+            ${totalPago
+              ? `<span class="badge badge-pago">✅ Totalmente pago</span>`
+              : `<span style="color:var(--alerta);font-weight:600">⏳ Faltam ${formatCurrency(falta)}</span>`}
+          </div>`;
+      } else if (recebido > 0) {
+        barraHtml = `<div class="status-pagto-box" style="margin-bottom:.875rem">
+          <span style="font-size:.875rem">Total recebido: <strong style="color:var(--sucesso)">${formatCurrency(recebido)}</strong></span>
+        </div>`;
+      }
+
+      const condicoes = p.condicoesPagamento;
+      const condicoesHtml = `
+        <div class="condicoes-box">
+          <div class="condicoes-texto">
+            <div class="condicoes-label">💬 Como foi combinado</div>
+            <div>${condicoes ? escH(condicoes) : '<em style="color:var(--texto-suave)">Não informado</em>'}</div>
+          </div>
+          <button class="btn btn-secondary btn-sm" style="flex-shrink:0" onclick="abrirEditarCondicoes()">Editar</button>
+        </div>`;
+
+      const sortedPgs = [...pgs].sort((a, b) => new Date(b.data) - new Date(a.data));
+      const pgCards = sortedPgs.map(g => `
+        <div class="pagamento-card">
+          <div style="flex:1">
+            <div class="pagamento-data">${formatDate(g.data)}</div>
+            <div class="pagamento-valor">${formatCurrency(g.valor)}</div>
+            ${g.descricao ? `<div class="pagamento-desc">${escH(g.descricao)}</div>` : ''}
+          </div>
+          <div class="pagamento-acoes">
+            ${g.comprovante ? `<img src="${g.comprovante}" class="comprovante-thumb" onclick="verComprovantePagamento('${g.id}')" alt="Comprovante" title="Clique para ampliar">` : ''}
+            <button class="btn btn-ghost btn-sm" onclick="excluirPagamento('${g.id}')" title="Excluir" style="font-size:1rem">🗑</button>
+          </div>
+        </div>`).join('');
+
+      el.innerHTML = `
+        <div class="pagamentos-secao">
+          <div class="pagamentos-header">
+            <div class="secao-titulo" style="margin:0">Pagamentos do Projeto</div>
+            <button class="btn btn-success btn-sm" onclick="abrirModalPagamento()">+ Registrar Recebimento</button>
+          </div>
+          ${condicoesHtml}
+          ${barraHtml}
+          ${pgs.length > 0 ? pgCards : `<p style="font-size:.8rem;color:var(--texto-suave);font-style:italic;text-align:center;padding:.5rem">Nenhum recebimento registrado ainda.</p>`}
+        </div>`;
+    }
+
+    function abrirModalPagamento() {
+      const hoje = (() => { const d = new Date(); const p = n => String(n).padStart(2,'0'); return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())}`; })();
+      document.getElementById('pg-data').value = hoje;
+      document.getElementById('pg-valor').value = '';
+      document.getElementById('pg-desc').value = '';
+      document.getElementById('pg-comprovante').value = '';
+      document.getElementById('pg-preview').style.display = 'none';
+      abrirModal('overlay-pagamento');
+      setTimeout(() => document.getElementById('pg-valor').focus(), 120);
+    }
+
+    function salvarPagamento() {
+      const dataVal = document.getElementById('pg-data').value;
+      const valor = parseFloat(document.getElementById('pg-valor').value);
+      const desc = document.getElementById('pg-desc').value.trim();
+
+      if (!dataVal) { alert('Data é obrigatória.'); return; }
+      if (!valor || valor <= 0) { alert('Informe um valor válido.'); return; }
+
+      const preview = document.getElementById('pg-preview');
+      const comprovante = (preview.style.display !== 'none' && preview.src && preview.src.startsWith('data:')) ? preview.src : null;
+
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      if (!p.pagamentos) p.pagamentos = [];
+
+      p.pagamentos.push({
+        id: generateId(),
+        data: dataVal,
+        valor,
+        descricao: desc || null,
+        comprovante
+      });
+
+      saveData(data);
+      fecharModal('overlay-pagamento');
+      renderizarPagamentos(p);
+    }
+
+    function excluirPagamento(pagId) {
+      if (!confirm('Excluir este recebimento? Esta ação não pode ser desfeita.')) return;
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      p.pagamentos = (p.pagamentos || []).filter(g => g.id !== pagId);
+      saveData(data);
+      renderizarPagamentos(p);
+    }
+
+    function abrirEditarCondicoes() {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      document.getElementById('cond-texto').value = p.condicoesPagamento || '';
+      abrirModal('overlay-condicoes');
+      setTimeout(() => document.getElementById('cond-texto').focus(), 120);
+    }
+
+    function salvarCondicoes() {
+      const texto = document.getElementById('cond-texto').value.trim();
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      if (!p) return;
+      p.condicoesPagamento = texto || null;
+      saveData(data);
+      fecharModal('overlay-condicoes');
+      renderizarPagamentos(p);
+    }
+
+    function verComprovantePagamento(pagId) {
+      const data = getData();
+      const p = data.projetos.find(x => x.id === projetoAtualId);
+      const g = p && (p.pagamentos || []).find(x => x.id === pagId);
+      if (!g || !g.comprovante) return;
+      document.getElementById('imagem-grande').src = g.comprovante;
+      abrirModal('overlay-imagem');
+    }
+
+    // ===================================================
+    // BUSCA
+    // ===================================================
+    document.getElementById('busca').addEventListener('input', function() {
+      renderizarLista(this.value);
+    });
+
+    // ===================================================
+    // INIT
+    // ===================================================
+    renderizarLista();
+    atualizarStorageInfo();
+  </script>
+</body>
+</html>
